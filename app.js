@@ -96,7 +96,53 @@
     if(focusKey){[...document.querySelectorAll("[data-focuskey]")].find(el=>el.dataset.focuskey===focusKey)?.focus({preventScroll:true});}
     document.body.dataset.ready='true';document.body.dataset.region=state.region;
   }
-  $('reveal').addEventListener('click',()=>{const picked=document.querySelector('input[name=guess]:checked')?.value;const sorted=regions.map(r=>({...r,v:value(r.id,'ssp585','mean',2081,2100).value})).sort((a,b)=>b.v-a.v);const winner=sorted[0],gv=value('global','ssp585','mean',2081,2100).value;Object.assign(state,defaults,{region:picked||winner.id});$('prediction-result').hidden=false;$('prediction-result').textContent=`${picked?(picked===winner.id?'Your prediction matches this comparison. ':`You chose ${region(picked).name}. `):''}${winner.name} has the largest warming among these six bands: ${fmt(winner.v)}, compared with ${fmt(gv)} globally — about ${(winner.v/gv).toFixed(1)} times as much. This result uses 2081–2100, SSP5-8.5 and the mean of these three models. Next, keep following ${region(state.region).name}. ${picked&&picked!==winner.id?`You can also select ${winner.name} on the map.`:'You can select another region on the map.'}`;render();});
+  const result = $('prediction-result');
+  $('guess-options').addEventListener('change', () => {
+    result.hidden = true;
+  });
+
+  $('reveal').addEventListener('click', () => {
+    const picked = document.querySelector('input[name=guess]:checked')?.value;
+    const estimates = regions.map(r => ({
+      ...r,
+      warming: value(r.id, 'ssp585', 'mean', 2081, 2100).value
+    }));
+    const winner = estimates.sort((a, b) => b.warming - a.warming)[0];
+    const globalWarming = value('global', 'ssp585', 'mean', 2081, 2100).value;
+    const choice = estimates.find(r => r.id === picked);
+    const ratio = (winner.warming / globalWarming).toFixed(1);
+    Object.assign(state, defaults, {region: picked || winner.id});
+    render();
+
+    const headline = document.createElement('strong');
+    headline.className = 'prediction-headline';
+    headline.textContent = `The ${winner.name} warms the most.`;
+
+    const comparison = document.createElement('p');
+    comparison.append('The three models project ');
+    const regionalValue = document.createElement('strong');
+    regionalValue.textContent = fmt(winner.warming);
+    const globalValue = document.createElement('strong');
+    globalValue.textContent = fmt(globalWarming);
+    comparison.append(regionalValue, ` in the ${winner.name} and `, globalValue,
+      ` globally. That’s about ${ratio} times as much warming in the ${winner.name}.`);
+
+    const context = document.createElement('p');
+    context.className = 'small';
+    context.textContent = 'SSP5-8.5 · Three-model mean for 2081–2100 relative to 1995–2014';
+
+    const feedback = document.createElement('p');
+    feedback.className = 'prediction-feedback';
+    if (choice && choice.id !== winner.id) {
+      feedback.textContent = `You chose ${choice.name} (${fmt(choice.warming)}). The map below will follow your choice.`;
+    } else {
+      feedback.textContent = (choice ? 'You guessed correctly. ' : '') + `The map below will follow the ${winner.name}.`;
+    }
+
+    result.replaceChildren(headline, comparison, context, feedback);
+    result.hidden = false;
+    result.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+  });
   $('skip-guess').addEventListener('click',()=>{$('global').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});
   $('region').addEventListener('change',e=>chooseRegion(e.target.value));$('scenario').addEventListener('change',e=>{state.scenario=e.target.value;render();});$('model').addEventListener('change',e=>{state.model=e.target.value;render();});$('smoothing').addEventListener('change',e=>{state.smooth=e.target.value==='smooth';render();});
   document.querySelectorAll('[data-period]').forEach(el=>el.addEventListener('click',()=>setPeriod(...el.dataset.period.split(',').map(Number))));
