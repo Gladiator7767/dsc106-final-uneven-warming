@@ -10,7 +10,7 @@
   const fmt=v=>`${v<0?'−':'+'}${Math.abs(v).toFixed(2)}°C`;
   const plain=v=>`${v<0?'−':''}${Math.abs(v).toFixed(2)}°C`;
   const region=id=>data.meta.regions.find(r=>r.id===(id||state.region));
-  const periodLabel=()=>`${state.start}–${state.end}`;
+  const periodLabel = (a = state.start, b = state.end) => a === b ? String(a) : `${a}–${b}`;
   const modelLabel=()=>state.model==='mean'?'Mean of three models':state.model;
   const value=(id=state.region,s=state.scenario,m=state.model,a=state.start,b=state.end)=>C.period(id,s,a,b,m);
   function tooltip(event,text){tip.textContent=text;tip.hidden=false;const r=event.currentTarget.getBoundingClientRect();const x=Number.isFinite(event.clientX)?event.clientX:r.x+r.width/2,y=Number.isFinite(event.clientY)?event.clientY:r.y;tip.style.left=`${Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-12))}px`;tip.style.top=`${Math.max(8,Math.min(y+12,innerHeight-tip.offsetHeight-12))}px`;}
@@ -78,23 +78,30 @@
   }
   function renderTable(){
     const rows=[...data.meta.models,'mean'].map(m=>({m,low:value(state.region,'ssp126',m).value,high:value(state.region,'ssp585',m).value,gap:C.pairedGap(state.region,state.start,state.end,m).value}));
-    const wrap=d3.select('#data-table');wrap.selectAll('*').remove();const table=wrap.append('table');table.append('caption').text(`${region().name} · ${periodLabel()} · warming relative to 1995–2014`);const head=table.append('thead').append('tr');['Model','SSP1-2.6 (°C)','SSP5-8.5 (°C)','Gap (°C)'].forEach(s=>head.append('th').attr('scope','col').text(s));const body=table.append('tbody');rows.forEach(r=>{const tr=body.append('tr');tr.append('th').attr('scope','row').text(r.m==='mean'?'Mean of three models':r.m);[r.low,r.high,r.gap].forEach(v=>tr.append('td').text(v.toFixed(2)));});
+    const wrap=d3.select('#data-table');wrap.selectAll('*').remove();const table=wrap.append('table');table.append('caption').text(`${region().name} · ${periodLabel()} · warming relative to the 1995–2014 average`);const head=table.append('thead').append('tr');['Model','SSP1-2.6 (°C)','SSP5-8.5 (°C)','High minus low (°C)'].forEach(s=>head.append('th').attr('scope','col').text(s));const body=table.append('tbody');rows.forEach(r=>{const tr=body.append('tr');tr.append('th').attr('scope','row').text(r.m==='mean'?'Mean of three models':r.m);[r.low,r.high,r.gap].forEach(v=>tr.append('td').text(v.toFixed(2)));});
   }
   function render(){
     const focused=document.activeElement, focusKey=focused?.dataset.focuskey;
     $('region').value=state.region;$('scenario').value=state.scenario;$('model').value=state.model;$('smoothing').value=state.smooth?'smooth':'annual';$('start-year').value=state.start;$('end-year').value=state.end;
-    document.querySelectorAll('.period-context').forEach(el=>el.textContent=periodLabel());document.querySelectorAll('.model-context').forEach(el=>el.textContent=modelLabel());document.querySelectorAll('[data-period]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.period===`${state.start},${state.end}`));
+    document.querySelectorAll('.model-context').forEach(el=>el.textContent=modelLabel());document.querySelectorAll('[data-period]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.period===`${state.start},${state.end}`));
+    const baseline = data.meta.baseline.join('–');
+    const warmingComparison = `${periodLabel()} average compared with the ${baseline} average.`;
+    document.querySelector('.period-context').textContent = `${periodLabel()} vs. ${baseline}`;
+    const lineDetail = state.smooth ? 'Trailing 10-year averages' : 'Annual temperatures';
+    const timelineNote = `${lineDetail} relative to the ${baseline} average. Shading marks ${periodLabel()}.`;
+    document.querySelectorAll('[data-warming-period]').forEach(el => { el.textContent = warmingComparison; });
+    document.querySelectorAll('[data-timeline-period]').forEach(el => { el.textContent = timelineNote; });
     const r=region(),selected=value().value,g=value('global').value,delta=selected-g,low=value(state.region,'ssp126').value,high=value(state.region,'ssp585').value,gap=C.pairedGap(state.region,state.start,state.end,state.model),globLow=value('global','ssp126').value,globHigh=value('global','ssp585').value;
     $('global-insight').textContent=`In ${periodLabel()}, global warming averages ${fmt(globLow)} under SSP1-2.6 and ${fmt(globHigh)} under SSP5-8.5. ${state.model==='mean'?'These values average the three selected models.':'This view uses '+state.model+'.'}`;
     $('global-shading-note').textContent='The pale vertical background marks the selected period.'+(state.model==='mean'?' Colored bands around the lines show the minimum and maximum across the three models, not a confidence interval.':' Only one model is selected, so no model-range bands are shown.');
     $('region-caption').textContent=`${r.name} · ${C.latitude(r)}`;$('regional-title').textContent=`${C.names[state.scenario]} · regional warming`;
     $('regional-insight').textContent=`${r.name}: ${fmt(selected)}, ${Math.abs(delta).toFixed(2)}°C ${delta>=0?'above':'below'} the global mean in ${periodLabel()}.${state.model==='mean'?' The selected-region panel shows the three-model range, not a confidence interval.':''}`;
     $('regional-line-title').textContent=`${r.name} temperature change`;$('models-title').textContent=`${r.name} · ${periodLabel()}`;
-    const summary=d3.select('#period-summary');summary.selectAll('*').remove();[{label:'SSP1-2.6 · low emissions',v:low,cls:'low',note:periodLabel()},{label:'SSP5-8.5 · very high emissions',v:high,cls:'high',note:periodLabel()},{label:'Scenario gap · high minus low',v:gap.value,cls:'gap',note:state.model==='mean'?`Model range: ${plain(gap.min)} to ${plain(gap.max)}`:'Paired within the selected model'}].forEach(s=>{const div=summary.append('div').attr('class',`stat ${s.cls}`);div.append('span').attr('class','stat-label').text(s.label);div.append('span').attr('class','stat-number').text(fmt(s.v));div.append('span').attr('class','stat-note').text(s.note);});
+    const summary=d3.select('#period-summary');summary.selectAll('*').remove();[{label:'SSP1-2.6 · low emissions',v:low,cls:'low',note:warmingComparison},{label:'SSP5-8.5 · very high emissions',v:high,cls:'high',note:warmingComparison},{label:'Scenario gap · high minus low',v:gap.value,cls:'gap',note:`${periodLabel()} · ${state.model==='mean' ? `Model range: ${plain(gap.min)} to ${plain(gap.max)}` : 'Paired within the selected model'}`}].forEach(s=>{const div=summary.append('div').attr('class',`stat ${s.cls}`);div.append('span').attr('class','stat-label').text(s.label);div.append('span').attr('class','stat-number').text(fmt(s.v));div.append('span').attr('class','stat-note').text(s.note);});
     const highs=data.meta.models.map(m=>value(state.region,'ssp585',m).value);
     $('model-insight').textContent=`For ${r.name} in ${periodLabel()}, SSP5-8.5 period averages range from ${fmt(d3.min(highs))} to ${fmt(d3.max(highs))} across these three models. The range reflects model disagreement in this selected subset; it is not a confidence interval.`;
     $('personal-takeaway').textContent=`You followed ${r.name}. Under ${C.names[state.scenario]} in ${periodLabel()}, the temperature change is ${fmt(selected)} in this region and ${fmt(g)} globally, both relative to 1995–2014. The region's change is ${Math.abs(delta).toFixed(2)}°C ${delta>=0?'higher':'lower'} than the global mean. In the same region and period, the two scenarios differ by ${fmt(gap.value)} (${modelLabel()}).`;
-    const mapContext={C,state,regions,land,periods,warmingDomain,gapScale,tooltip,hideTip,chooseRegion,setComparison:(id,a,b)=>{state.region=id;setPeriod(a,b);}};
+    const mapContext={C,state,regions,land,periods,periodLabel,warmingComparison,warmingDomain,gapScale,tooltip,hideTip,chooseRegion,setComparison:(id,a,b)=>{state.region=id;setPeriod(a,b);}};
     timeChart('global-chart','global',false);ClimateMaps.regional(mapContext);timeChart('regional-timeline',state.region,true);ClimateMaps.gaps(mapContext);modelChart();renderTable();
     if(focusKey){[...document.querySelectorAll("[data-focuskey]")].find(el=>el.dataset.focuskey===focusKey)?.focus({preventScroll:true});}
     document.body.dataset.ready='true';document.body.dataset.region=state.region;

@@ -78,7 +78,7 @@ window.ClimateMaps = (() => {
     const name = state.model === 'mean' ? 'Mean of three models' : state.model;
     const describe = r => {
       const v = get(r);
-      return `${C.names[state.scenario]} · ${state.start}–${state.end}\n${name}: ${f(v.value)} relative to 1995–2014${state.model === 'mean' ? `\nThree-model range: ${f(v.min)} to ${f(v.max)} (not a confidence interval)` : ''}`;
+      return `${C.names[state.scenario]} · ${ctx.periodLabel()}\n${name}: ${f(v.value)} relative to 1995–2014${state.model === 'mean' ? `\nThree-model range: ${f(v.min)} to ${f(v.max)} (not a confidence interval)` : ''}`;
     };
     drawMap(d3.select('#region-map'), ctx, {key:'regional', get, scale, describe, active:true,
       action:'Select to follow this region', select:r => chooseRegion(r.id)});
@@ -103,7 +103,8 @@ window.ClimateMaps = (() => {
   }
 
   function gaps(ctx) {
-    const {state, C, periods, regions, setComparison, chooseRegion} = ctx;
+    const {state, C, periods, regions, setComparison, chooseRegion, periodLabel, warmingComparison} = ctx;
+    const windowLabel = periodLabel();
     const extent = ctx.gapScale.domain()[2];
     const scale = d3.scaleDiverging([-extent, 0, extent], d3.interpolatePuOr);
     const root = d3.select('#gap-maps'); root.selectAll('*').remove();
@@ -115,27 +116,27 @@ window.ClimateMaps = (() => {
     const slider=$('gap-time-slider');slider.max=2101-count;slider.value=state.start;slider.disabled=count===86;
     slider.setAttribute('aria-valuetext',`${state.start} to ${state.end}, ${count} ${count===1?'year':'years'}`);
     $('gap-window-label').textContent=count===1?'Move the selected year':`Move the ${count}-year window`;
-    $('gap-slider-period').textContent=`${state.start}–${state.end}`;
-    $('gap-slider-first').textContent=`2015–${2014+count}`;$('gap-slider-last').textContent=`${2101-count}–2100`;
+    $('gap-slider-period').textContent=windowLabel;
+    $('gap-slider-first').textContent=periodLabel(2015,2014+count);$('gap-slider-last').textContent=periodLabel(2101-count,2100);
     $('gap-slider-help').textContent=count===86?'The full 2015–2100 range is selected. Choose a shorter period above to move the window.':'Drag to shift the period. Its length stays the same; the linked charts and values update with it.';
     const model = state.model === 'mean' ? 'Mean of three models' : state.model;
     if(!compare){
       const a=state.start,b=state.end,get=r=>C.pairedGap(r.id,a,b,state.model);
       const panel=root.append('div').attr('class','gap-single-panel');
       const map=panel.append('div').attr('class','gap-single-map');
-      const heading=map.append('div').attr('class','chart-top');heading.append('h3').text(`Scenario gap · ${a}–${b}`);heading.append('span').text('Click a band to follow it');
+      const heading=map.append('div').attr('class','chart-top');heading.append('h3').text(`Scenario gap · ${windowLabel}`);heading.append('span').text('Click a band to follow it');
       drawMap(map.append('svg').attr('id','gap-map-current').attr('aria-label',`Scenario difference, ${a} to ${b}`),ctx,
         {key:'gap-current',start:a,end:b,active:true,get,scale,
-          describe:r=>{const v=get(r);return `${a}–${b} · ${model}\nSSP5-8.5 minus SSP1-2.6: ${f(v.value)}${state.model==='mean'?`\nThree-model range: ${f(v.min)} to ${f(v.max)} (not a confidence interval)`:''}`;},
+          describe:r=>{const v=get(r);return `${periodLabel(a,b)} · ${model}\nSSP5-8.5 minus SSP1-2.6: ${f(v.value)}${state.model==='mean'?`\nThree-model range: ${f(v.min)} to ${f(v.max)} (not a confidence interval)`:''}`;},
           action:'Select to follow this region',select:r=>chooseRegion(r.id)});
       const r=regions.find(r=>r.id===state.region),v=get(r),aside=panel.append('aside').attr('class','gap-single-detail');
       aside.append('p').attr('class','eyebrow').text('Following this region');
-      aside.append('h4').text(r.name);aside.append('p').attr('class','small').text(`${C.latitude(r)} · ${a}–${b}`);
+      aside.append('h4').text(r.name);aside.append('p').attr('class','small').text(C.latitude(r));
       aside.append('p').attr('class','gap-single-number').text(f(v.value));
-      aside.append('p').attr('class','small').text('Scenario difference · high minus low');
+      aside.append('p').attr('class','small').text(`${windowLabel} · very high minus low emissions`);
       const values=aside.append('dl').attr('class','gap-scenario-values');
       ['ssp126','ssp585'].forEach(s=>{const row=values.append('div');row.append('dt').text(C.names[s]);row.append('dd').text(f(C.period(r.id,s,a,b,state.model).value));});
-      aside.append('p').attr('class','small gap-baseline-note').text('Scenario values: temperature change relative to 1995–2014.');
+      aside.append('p').attr('class','small gap-baseline-note').text(warmingComparison);
       aside.append('p').attr('class','small gap-range-note').text(state.model==='mean'?`Difference across three models: ${f(v.min)} to ${f(v.max)}. Not a confidence interval.`:`${state.model} · one model selected`);
     }else periods.forEach(([a, b], i) => {
       const active = a === state.start && b === state.end;
@@ -148,12 +149,12 @@ window.ClimateMaps = (() => {
       const get = r => C.pairedGap(r.id, a, b, state.model);
       drawMap(card.append('svg').attr('id', `gap-map-${a}`).attr('aria-label', `Scenario difference, ${a} to ${b}`), ctx,
         {key:`gap-${a}`, start:a, end:b, compact:true, active, get, scale,
-          describe:r => `${a}–${b} · ${model}\nSSP5-8.5 minus SSP1-2.6: ${f(get(r).value)}`,
+          describe:r => `${periodLabel(a,b)} · ${model}\nSSP5-8.5 minus SSP1-2.6: ${f(get(r).value)}`,
           action:'Select this region and period', select:r => setComparison(r.id, a, b)});
       const r = regions.find(r => r.id === state.region);
       const selected = card.append('p').attr('class', 'gap-map-followed');
       selected.append('span').text(r.name); selected.append('strong').text(f(get(r).value));
-      selected.append('small').text(`${C.latitude(r)} · high minus low`);
+      selected.append('small').text(`${a}–${b} · very high minus low emissions`);
     });
     legend('matrix-legend', scale, [-extent, 0, extent], 'Scenario difference (°C) · shared fixed scale · neutral center = 0');
     $('gap-model-context').textContent = state.model === 'mean' ? 'Mean of three models' : state.model;
