@@ -52,13 +52,16 @@
     else{[-60,-30,0,30,60].forEach(lat=>{const p=projection([0,lat]);svg.append('text').attr('x',w-20).attr('y',p[1]+4).attr('text-anchor','end').style('font-size','10px').text(`${Math.abs(lat)}°${lat>0?'N':lat<0?'S':''}`);});}
   }
   function setupChart(id,height,margin){const svg=d3.select(`#${id}`),w=Math.max(270,svg.node().clientWidth);svg.selectAll('*').remove();svg.attr('viewBox',`0 0 ${w} ${height}`);return {svg,w,h:height,m:margin};}
-  function axes(svg,x,y,w,h,m,xTicks){svg.append('g').attr('class','grid').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w-m.l-m.r)).tickFormat(''));svg.append('g').attr('transform',`translate(0,${h-m.b})`).call(d3.axisBottom(x).tickValues(xTicks).tickFormat(d3.format('d')));svg.append('g').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d=>`${d}°`));svg.append('text').attr('x',m.l).attr('y',13).style('font-size','10px').text('Temperature change (°C)');}
+  function axes(svg,x,y,w,h,m,xTicks){svg.append('g').attr('class','grid').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w-m.l-m.r)).tickFormat(''));svg.append('g').attr('class','year-axis').attr('transform',`translate(0,${h-m.b})`).call(d3.axisBottom(x).tickValues(xTicks).tickFormat(d3.format('d')));svg.append('g').attr('class','warming-axis').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d=>`${d}°`));svg.append('text').attr('x',m.l).attr('y',13).style('font-size','10px').text('Temperature change (°C)');}
   function timeChart(id,area,brushable){
     const {svg,w,h,m}=setupChart(id,350,{l:40,r:12,t:26,b:32});
     const x=d3.scaleLinear().domain([2015,2100]).range([m.l,w-m.r]),y=d3.scaleLinear().domain(warmingDomain).range([h-m.b,m.t]);
     const ticks=w<450?[2015,2040,2070,2100]:[2015,2030,2050,2070,2090,2100];axes(svg,x,y,w,h,m,ticks);
-    svg.append('rect').attr('x',x(state.start)).attr('y',m.t).attr('width',Math.max(2,x(state.end)-x(state.start))).attr('height',h-m.b-m.t).attr('fill','#647d6c').attr('opacity',.075);
+    svg.append('rect').attr('class','period-shading').attr('x',x(state.start)).attr('y',m.t).attr('width',Math.max(2,x(state.end)-x(state.start))).attr('height',h-m.b-m.t).attr('fill','#647d6c').attr('opacity',.075);
     const sets=C.scenarios.map(s=>({id:s,rows:C.series(area,s,state.model,state.smooth)}));
+    if (id === 'global-chart' && document.body.classList.contains('presenting')) {
+      StoryPresentation.markChart(svg, x, y, sets);
+    }
     sets.forEach(s=>{if(state.model==='mean')svg.append('path').datum(s.rows).attr('fill',color[s.id]).attr('opacity',.1).attr('d',d3.area().x(d=>x(d.year)).y0(d=>y(d.min)).y1(d=>y(d.max)));svg.append('path').datum(s.rows).attr('class','plot-line').attr('stroke',color[s.id]).attr('stroke-dasharray',s.id==='ssp585'?'7 4':null).attr('d',d3.line().x(d=>x(d.year)).y(d=>y(d.value)));});
     const guide=svg.append('line').attr('y1',m.t).attr('y2',h-m.b).attr('stroke','#778d8e').attr('stroke-dasharray','3 3').attr('visibility','hidden').style('pointer-events','none');
     const read=(event)=>{const yr=Math.max(sets[0].rows[0].year,Math.min(2100,Math.round(x.invert(d3.pointer(event,svg.node())[0]))));guide.attr('x1',x(yr)).attr('x2',x(yr)).attr('visibility','visible');tooltip(event,`${region(area).name} · ${yr}\n${modelLabel()}${state.smooth?' · trailing 10-year mean':''}\n${sets.map(s=>`${C.names[s.id]}: ${fmt(s.rows.find(d=>d.year===yr).value)}`).join('\n')}\nRelative to 1995–2014`);};
@@ -101,7 +104,7 @@
     result.hidden = true;
   });
 
-  $('reveal').addEventListener('click', () => {
+  function revealPrediction(scrollToResult = true) {
     const picked = document.querySelector('input[name=guess]:checked')?.value;
     const estimates = regions.map(r => ({
       ...r,
@@ -141,8 +144,9 @@
 
     result.replaceChildren(headline, comparison, context, feedback);
     result.hidden = false;
-    result.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
-  });
+    if (scrollToResult) result.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+  }
+  $('reveal').addEventListener('click', () => revealPrediction());
   $('skip-guess').addEventListener('click',()=>{$('global').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});
   $('region').addEventListener('change',e=>chooseRegion(e.target.value));$('scenario').addEventListener('change',e=>{state.scenario=e.target.value;render();});$('model').addEventListener('change',e=>{state.model=e.target.value;render();});$('smoothing').addEventListener('change',e=>{state.smooth=e.target.value==='smooth';render();});
   document.querySelectorAll('[data-period]').forEach(el=>el.addEventListener('click',()=>setPeriod(...el.dataset.period.split(',').map(Number))));
@@ -155,5 +159,6 @@
   $('reset').addEventListener('click',()=>{Object.assign(state,defaults);$('prediction-result').hidden=true;document.querySelectorAll('input[name=guess]').forEach(el=>el.checked=false);$('period-error').hidden=true;render();});
   $('download').addEventListener('click',()=>{const out=[];[region()].forEach(r=>{[...data.meta.models,'mean'].forEach(m=>{const l=value(r.id,'ssp126',m),h=value(r.id,'ssp585',m),gap=C.pairedGap(r.id,state.start,state.end,m);out.push({region:r.name,latitude_south:r.south,latitude_north:r.north,start_year:state.start,end_year:state.end,model:m,ssp126_warming_c:l.value,ssp585_warming_c:h.value,paired_scenario_gap_c:gap.value,baseline_start:1995,baseline_end:2014,period_values:'original annual values',range_scope:'three selected models, not a confidence interval'});});});const a=document.createElement('a'),url=URL.createObjectURL(new Blob([d3.csvFormat(out)],{type:'text/csv;charset=utf-8;'}));a.href=url;a.download=`warming-comparison-${state.start}-${state.end}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   window.addEventListener('resize',schedule);window.addEventListener('scroll',hideTip,{passive:true});globe('hero-globe',false);render();
+  window.StoryPresentation?.init({state, defaults, render, hideTip, revealPrediction});
   window.FinalStory=Object.freeze({getState:()=>({...state}),getData:()=>data,getCopy:()=>copy,calculate:(id,s,a,b,m='mean')=>C.period(id,s,a,b,m),version:'2026-11-16-maps-slider'});
 })();

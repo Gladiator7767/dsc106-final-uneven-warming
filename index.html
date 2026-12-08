@@ -6,11 +6,12 @@
   <meta name="description" content="A guided CMIP6 explorable: make a prediction, compare six latitude bands, and see how scenario, time and model choices change warming.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=a26eed18">
   <link rel="stylesheet" href="map-views.css">
-  <script defer src="vendor/d3.v7.min.js"></script><script defer src="vendor/topojson-client.min.js"></script><script defer src="climate-core.js"></script><script defer src="map-views.js"></script><script defer src="app.js?v=b1a373d3"></script>
+  <link rel="stylesheet" href="presentation.css">
+  <script defer src="vendor/d3.v7.min.js"></script><script defer src="vendor/topojson-client.min.js"></script><script defer src="climate-core.js"></script><script defer src="map-views.js"></script><script defer src="presentation.js"></script><script defer src="app.js?v=showcase1"></script>
 </head>
 <body>
 <a class="skip" href="#global">Skip to the charts</a>
-<header class="site-header"><a class="brand" href="#top">CLIMATE <span>COMPARED</span></a><nav aria-label="Main navigation"><a href="#global">Global</a><a href="#regions">Regions</a><a href="#scenarios">Scenarios</a><a href="#models">Models</a><a href="about.html">Methods &amp; progress</a></nav></header>
+<header class="site-header"><a class="brand" href="#top">CLIMATE <span>COMPARED</span></a><nav aria-label="Main navigation"><a href="#global">Global</a><a href="#regions">Regions</a><a href="#scenarios">Scenarios</a><a href="#models">Models</a><a href="about.html">Methods &amp; progress</a><button type="button" id="present-start" aria-controls="present-bar" hidden>Presentation mode</button></nav></header>
 <main id="top">
   <section class="hero">
     <div class="hero-copy"><p class="eyebrow">AN EXPLORABLE CLIMATE STORY · CMIP6</p><h1>Beyond the<br><em>Global Average</em></h1><p class="subtitle">Exploring Uneven Warming</p><p class="team-byline">Yifeng Zheng · Ye Teng · Edison Xu · Jinhui Qiu</p><p class="lede" data-copy="hook">The world is warming, but can a global average represent every region? You can select a latitudinal band and explore it further. See how the temperature increase in that region changes under different emission scenarios, time periods, or models.</p><p class="scope">Three selected climate models · Six latitude bands · Land and ocean<br>All warming is relative to <strong>1995–2014</strong>, not pre-industrial temperatures.</p><a class="text-link" href="#prediction">Start with your prediction <span aria-hidden="true">↓</span></a></div>
@@ -71,5 +72,16 @@
 </main>
 <footer><p><strong>Beyond the Global Average: Exploring Uneven Warming</strong><br>Yifeng Zheng · Ye Teng · Edison Xu · Jinhui Qiu</p><p>DSC 106 Final Project · CMIP6 / tas / r1i1p1f1<br><a href="about.html">Team, methods and sources</a><span id="repo-link-wrap" hidden> · <a id="repo-link">Source code</a></span></p></footer>
 <div id="tooltip" class="tooltip" role="status" hidden></div>
+<div id="present-highlight" aria-hidden="true" hidden></div>
+<div id="present-bar" role="group" aria-label="Presentation controls" hidden>
+  <div class="present-switch" role="group" aria-label="Viewing mode">
+    <button id="present-guided" type="button" aria-pressed="true">Guided</button>
+    <button id="present-explore" type="button" aria-pressed="false">Explore</button>
+  </div>
+  <button id="present-prev" type="button" aria-keyshortcuts="ArrowLeft">Back</button>
+  <output id="present-count" class="sr-only" aria-label="Presentation step"></output>
+  <button id="present-next" type="button" aria-keyshortcuts="ArrowRight">Next</button>
+  <button id="present-exit" type="button" aria-keyshortcuts="Escape">Exit</button>
+</div>
 <noscript><p class="error">This interactive article needs JavaScript. The annual data are available as a CSV in the data folder.</p></noscript>
 </body></html>
