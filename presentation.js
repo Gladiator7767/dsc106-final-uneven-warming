@@ -47,7 +47,7 @@ window.StoryPresentation = (() => {
   }
 
   // Each stop names a visual target. The same page handles all selections.
-  const stops = [
+  const presentationStops = [
     ['home', 'h1'],
     ['home', '#hero-globe'],
     ['guess', '#guess-options'],
@@ -71,13 +71,59 @@ window.StoryPresentation = (() => {
     ['low', arcticValue],
     ['low', pairedValues]
   ];
+  function bounds(...nodes) {
+    const boxes = nodes.map(node => node.getBoundingClientRect());
+    const left = Math.min(...boxes.map(box => box.left));
+    const top = Math.min(...boxes.map(box => box.top));
+    return new DOMRect(left, top, Math.max(...boxes.map(box => box.right)) - left,
+      Math.max(...boxes.map(box => box.bottom)) - top);
+  }
+
+  function lowEstimates() {
+    const points = [...document.querySelectorAll('#model-chart path.model-reading-target')];
+    // Each row draws low first, then high. Include the value printed beside each dot.
+    return bounds(...points.filter((_, i) => i % 2 === 0).flatMap(p => [p, p.nextElementSibling]));
+  }
+
+  const videoStops = [
+    ['home', () => bounds(find('h1'), find('.team-byline'))],
+    ['home', '#hero-globe'],
+    ['guess', '#guess-options'],
+    ['answer', '.prediction-headline'],
+    ['global', '#global .low'],
+    ['global', '#global [data-timeline-period]'],
+    ['global', () => numberBox(0)],
+    ['region', '#scenario'],
+    ['low', arcticValue],
+    ['low', pairedValues],
+    ['gap', '#gap-time-controls'],
+    ['early', '.gap-single-number'],
+    ['compare', '#gap-map-2081 .map-value-label'],
+    ['compare', '#matrix-legend'],
+    ['models', lowEstimates],
+    ['models', () => bounds(find('.model-mean-label'), find('.model-mean-line'))],
+    ['models', lowEstimates],
+    ['detail', () => {
+      const point = find('#model-chart path.model-reading-target');
+      return bounds(point, point.nextElementSibling);
+    }],
+    ['low', pairedValues]
+  ];
+  const partStarts = [0, 4, 10, 14];
   const anchors = {
     home: '.site-header', guess: '#prediction', answer: '#prediction',
-    global: '#global .chart-card', region: '.selection-bar', low: '.selection-bar'
+    global: '#global .chart-card', region: '.selection-bar', low: '.selection-bar',
+    gap: '.gap-time-toolbar', early: '.gap-time-toolbar', compare: '.gap-map-context',
+    models: '#models .chart-card', detail: '#models .chart-card'
   };
 
   function init({state, defaults, render, hideTip, revealPrediction}) {
     const start = find('#present-start');
+    const videoStart = find('#video-start');
+    const part = find('#video-part');
+    const hide = find('#video-hide');
+    const restore = find('#video-restore');
+    const detail = find('#video-detail');
     const bar = find('#present-bar');
     const back = find('#present-prev');
     const next = find('#present-next');
@@ -90,14 +136,31 @@ window.StoryPresentation = (() => {
     const selectGuess = value => radios.forEach(r => { r.checked = r.value === value; });
     const first = section => stops.findIndex(stop => stop[0] === section);
     let saved = null;
+    let stops = presentationStops;
+    const video = () => stops === videoStops;
     let step = 0;
     let free = false;
     let guess;
     let resizeFrame;
 
+    // Pin the same reading as a real hover so it survives scrolling and split recordings.
+    function showReading(point) {
+      const rect = point.getBoundingClientRect();
+      detail.textContent = point.getAttribute('aria-label');
+      detail.hidden = false;
+      const width = detail.offsetWidth;
+      const beside = rect.right + 24 + width <= document.documentElement.clientWidth - 10;
+      const left = beside ? rect.right + 24 : Math.max(10, Math.min(rect.left - width / 2,
+        document.documentElement.clientWidth - width - 10));
+      detail.style.left = left + window.scrollX + 'px';
+      detail.style.top = (beside ? rect.top - 12 : rect.bottom + 20) + window.scrollY + 'px';
+    }
+
     function place(scroll = false) {
       if (!saved || free) return;
       const [section, target] = stops[step];
+      detail.hidden = true;
+      if (section === 'detail') showReading(find('#model-chart path.model-reading-target'));
       const rect = typeof target === 'function' ? target() : find(target)?.getBoundingClientRect();
       if (!rect || !rect.width) {
         highlight.hidden = true;
@@ -112,18 +175,29 @@ window.StoryPresentation = (() => {
       });
       highlight.hidden = false;
       if (!scroll) return;
-      const available = bar.getBoundingClientRect().top - 22;
+      const available = (bar.hidden ? window.innerHeight : bar.getBoundingClientRect().top) - 22;
       const anchor = find(anchors[section]).getBoundingClientRect().top + window.scrollY - 18;
       // Hold one view across adjacent steps whenever the target fits above the controls.
       let destination = Math.max(0, anchor);
       let bottom = top + height;
       if (section === 'answer') bottom = result.getBoundingClientRect().bottom + window.scrollY;
       if (section === 'guess') bottom = find('#reveal').getBoundingClientRect().bottom + window.scrollY;
+      if (video()) {
+        const context = {
+          global: '#global-insight', region: '#regional-insight', low: '#regional-insight', gap: '.gap-single-number',
+          early: '.gap-single-number', compare: '#matrix-legend', models: '#model-chart', detail: '#model-chart'
+        }[section];
+        if (context) {
+          const end = find(context).getBoundingClientRect().bottom + window.scrollY;
+          if (end - top <= available - 16) bottom = Math.max(bottom, end);
+        }
+        if (!detail.hidden) bottom = Math.max(bottom, detail.getBoundingClientRect().bottom + window.scrollY);
+      }
       if (bottom > destination + available) destination = bottom - available;
       destination = Math.min(destination, top - 12);
       window.scrollTo({
         top: Math.max(0, destination),
-        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+        behavior: video() || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
       });
     }
 
@@ -133,6 +207,7 @@ window.StoryPresentation = (() => {
       explore.setAttribute('aria-pressed', String(free));
       back.disabled = step === 0;
       next.disabled = step === stops.length - 1;
+      if (video()) part.value = String(partStarts.findLastIndex(index => step >= index));
       find('#present-count').textContent = free ? 'Explore' : 'Step ' + (step + 1) + ' of ' + stops.length;
     }
 
@@ -144,15 +219,19 @@ window.StoryPresentation = (() => {
       free = false;
       const section = stops[step][0];
       hideTip();
-      selectGuess(guess);
-      if (section === 'home' || section === 'guess') {
+      const predicting = section === 'home' || section === 'guess';
+      selectGuess(guess || (video() && !predicting ? 'arctic' : undefined));
+      if (predicting) {
         result.hidden = true;
       } else {
         if (result.hidden || returning) revealPrediction(false);
-        const regional = section === 'region' || section === 'low';
+        const low = video() ? step >= first('low') : section === 'low';
+        const regional = section === 'region' || low;
         const region = regional ? 'arctic' : (guess || defaults.region);
-        const scenario = section === 'low' ? 'ssp126' : defaults.scenario;
+        const scenario = low ? 'ssp126' : defaults.scenario;
         const desired = {...defaults, region, scenario};
+        if (section === 'early') Object.assign(desired, {start: 2021, end: 2040});
+        if (section === 'compare') desired.gapView = 'compare';
         if (Object.keys(desired).some(key => desired[key] !== state[key])) {
           Object.assign(state, desired);
           render();
@@ -167,11 +246,14 @@ window.StoryPresentation = (() => {
     function exploreFreely() {
       free = true;
       highlight.hidden = true;
+      detail.hidden = true;
+      hideTip();
       controls();
     }
 
-    function enter() {
+    function enter(mode) {
       if (saved) return;
+      stops = mode;
       saved = {
         state: {...state}, scroll: window.scrollY, guess: selection(),
         content: [...result.childNodes], hidden: result.hidden,
@@ -179,6 +261,8 @@ window.StoryPresentation = (() => {
       };
       guess = undefined;
       document.body.classList.add('presenting');
+      document.body.classList.toggle('video-mode', video());
+      part.hidden = hide.hidden = !video();
       bar.hidden = false;
       Object.assign(state, defaults);
       render();
@@ -192,7 +276,8 @@ window.StoryPresentation = (() => {
       free = false;
       highlight.hidden = true;
       bar.hidden = true;
-      document.body.classList.remove('presenting', 'guiding');
+      restore.hidden = detail.hidden = true;
+      document.body.classList.remove('presenting', 'guiding', 'video-mode');
       hideTip();
       Object.assign(state, previous.state);
       selectGuess(previous.guess);
@@ -201,12 +286,26 @@ window.StoryPresentation = (() => {
       find('.evidence details').open = previous.details;
       find('#period-error').hidden = true;
       render();
-      start.focus({preventScroll: true});
+      (video() ? videoStart : start).focus({preventScroll: true});
       window.scrollTo({top: previous.scroll, behavior: 'instant'});
     }
 
-    start.hidden = false;
-    start.addEventListener('click', enter);
+    function toggleBar() {
+      bar.hidden = !bar.hidden;
+      restore.hidden = !bar.hidden;
+      if (!bar.hidden) guided.focus({preventScroll: true});
+      place(true);
+    }
+
+    start.hidden = videoStart.hidden = false;
+    start.addEventListener('click', () => enter(presentationStops));
+    videoStart.addEventListener('click', () => enter(videoStops));
+    part.addEventListener('change', () => show(partStarts[Number(part.value)]));
+    hide.addEventListener('click', toggleBar);
+    restore.addEventListener('click', toggleBar);
+    window.StoryPresentation.goToVideoStep = index => {
+      if (saved && video() && Number.isInteger(index)) show(index);
+    };
     find('#present-exit').addEventListener('click', exit);
     back.addEventListener('click', () => show(step - 1));
     next.addEventListener('click', () => show(step + 1));
@@ -243,6 +342,21 @@ window.StoryPresentation = (() => {
         show(first('low'));
       }
     });
+    find('#gap-time-slider').addEventListener('input', () => {
+      if (saved && video() && !free && ['gap', 'early'].includes(stops[step][0])) {
+        step = first(state.start === 2021 ? 'early' : 'gap');
+        controls();
+        requestAnimationFrame(() => place());
+      }
+    });
+    find('#gap-time-slider').addEventListener('change', event => {
+      if (!saved || !video() || free) return;
+      if (bar.hidden && event.target.matches(':focus:not(:focus-visible)')) event.target.blur();
+      requestAnimationFrame(() => place(true));
+    });
+    find('#gap-view-toggle').addEventListener('click', () => {
+      if (saved && video() && !free) show(first(state.gapView === 'compare' ? 'compare' : 'gap'));
+    });
     document.addEventListener('keydown', event => {
       if (!saved || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
       if (event.key === 'Escape') {
@@ -250,7 +364,23 @@ window.StoryPresentation = (() => {
         exit();
         return;
       }
-      if (free || event.target.closest('input, select, textarea, [role="button"], [contenteditable]')) return;
+      if (video() && event.key.toLowerCase() === 'h' && !event.target.closest('textarea, [contenteditable]')) {
+        event.preventDefault();
+        toggleBar();
+        return;
+      }
+      if (video() && !free && (event.key === 'PageUp' || event.key === 'PageDown')) {
+        event.preventDefault();
+        show(step + (event.key === 'PageDown' ? 1 : -1));
+        return;
+      }
+      if (event.target.closest('input, select, textarea, [role="button"], [contenteditable]')) return;
+      if (video() && /^[1-4]$/.test(event.key)) {
+        event.preventDefault();
+        show(partStarts[Number(event.key) - 1]);
+        return;
+      }
+      if (free) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         show(step + (event.key === 'ArrowRight' ? 1 : -1));
@@ -261,6 +391,7 @@ window.StoryPresentation = (() => {
       cancelAnimationFrame(resizeFrame);
       resizeFrame = requestAnimationFrame(() => place(true));
     });
+    if (new URLSearchParams(location.search).get('mode') === 'video') enter(videoStops);
   }
 
   return {init, markChart};
