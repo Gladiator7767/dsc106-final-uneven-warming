@@ -37,8 +37,12 @@ window.StoryPresentation = (() => {
   }
 
   function pairedValues() {
+    // On a phone the map separates the two numbers. The summary repeats both.
+    if (matchMedia('(max-width: 720px)').matches) {
+      return find('.map-selected').getBoundingClientRect();
+    }
     const world = find('#map-global').getBoundingClientRect();
-    const local = arcticValue();
+    const local = find('#regional-insight').getBoundingClientRect();
     return new DOMRect(local.left, world.top, world.right - local.left, local.bottom - world.top);
   }
 
@@ -124,6 +128,7 @@ window.StoryPresentation = (() => {
     }
 
     function controls() {
+      document.body.classList.toggle('guiding', !free);
       guided.setAttribute('aria-pressed', String(!free));
       explore.setAttribute('aria-pressed', String(free));
       back.disabled = step === 0;
@@ -187,7 +192,7 @@ window.StoryPresentation = (() => {
       free = false;
       highlight.hidden = true;
       bar.hidden = true;
-      document.body.classList.remove('presenting');
+      document.body.classList.remove('presenting', 'guiding');
       hideTip();
       Object.assign(state, previous.state);
       selectGuess(previous.guess);

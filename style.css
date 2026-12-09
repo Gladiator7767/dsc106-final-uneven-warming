@@ -32,6 +32,29 @@
   color: var(--muted);
 }
 
+.prediction-feedback .guided-follow,
+.guiding .prediction-feedback .free-follow {
+  display: none;
+}
+.guiding .prediction-feedback .guided-follow {
+  display: inline;
+}
+
+/* Let the controls wrap before a long scenario or model name gets clipped. */
+.selection-bar label {
+  min-width: min(100%, 215px);
+}
+.selection-bar label:has(#scenario) {
+  min-width: min(100%, 295px);
+}
+
+.map-selected #regional-insight {
+  margin: 10px 0 8px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
 .chart-card .time-note,
 .prediction-panel .time-note {
   color: var(--muted);

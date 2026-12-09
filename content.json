@@ -1,6 +1,6 @@
 {
   "hook": {
-    "en": "The world is warming, but can a global average represent every region? You can select a latitudinal band and explore it further. See how the temperature increase in that region changes under different emission scenarios, time periods, or models."
+    "en": "The world is warming, but can a global average represent every region? A single number in the news can hide big differences between places. Pick a latitude band and the charts will follow it. Change the emissions scenario, time period, or model one at a time to see what changes for that region."
   },
   "prediction": {
     "en": "Without looking at the results, which latitudinal band do you think will warm the most? This question refers to the average of three models under the SSP5-8.5 scenario for the period 2081–2100. First choose an answer, then open the comparison chart."
@@ -9,7 +9,7 @@
     "en": "First, let's look at the global picture. Among the three models we selected, the average results of the two scenarios will clearly diverge by the end of the century. The global average provides us with a reference, but it doesn't tell us whether these temperature increases are uniform across different regions."
   },
   "regions": {
-    "en": "Now consider the six latitudinal bands together with the global reference. As a fixed reference example, the Arctic latitudinal band shows the greatest warming under both scenarios in 2081–2100, using the mean of the three models. You can select a latitudinal band from the map or region menu, and subsequent plots will retain this selection, allowing you to continuously compare the same location. Switch to the low-emission scenario and see whether the differences between regions disappear."
+    "en": "Our opening question asked about very high emissions. What happens under low emissions? Pick a band on the map and compare its warming with the global average. Then switch between the two scenarios, keeping the region, years, and model the same. How close is the global average to your region in each case?"
   },
   "scenarios": {
     "en": "You can try switching between the early, middle, and late periods of the century. Comparing averages over a period makes it easier to discern long-term trends than focusing on just one year. Short-term fluctuations may still bring the two scenarios close together or alter the order of high and low values in certain years and models."
@@ -18,13 +18,13 @@
     "en": "The scenario difference here is the result of subtracting SSP1-2.6 from SSP5-8.5 within the same region, period, and model. It compares simulated outcomes under two different assumptions. It does not represent a probability of occurrence, nor can it be directly interpreted as the effect of a specific policy."
   },
   "models": {
-    "en": "We saw earlier that global average warming is not representative of every region. In the \"Mean of three models\" view, the numerical value displayed is the average of the results of the three climate models. Here you keep the region and time period you selected, and look at the three models separately to give you an idea of how different the model estimates are behind the average warming in that region."
+    "en": "We saw how a global average can hide differences between regions. Even within one region, the three models can give different answers. Here you can see the three estimates behind the average on the map for your region and time period."
   },
   "models-reading": {
-    "en": "Each row represents a model. Blue dots represent low emission scenarios and orange diamonds represent very high emission scenarios. Both points indicate the temperature change in the selected future period relative to the mean temperature from 1995 to 2014. Comparing two points in the same row shows the gap between the two emission scenarios; comparing the same color points in different rows, we can see the difference in the estimation of different models."
+    "en": "Each row shows one model. Compare the blue dot (low emissions) with the orange diamond (very high emissions) in the same row to see the gap between scenarios. Compare the same color across rows to see how much the models differ. Bold numbers follow the scenario selected on the map."
   },
   "range": {
-    "en": "The range listed below the figure shows the lowest and highest estimates for the very high emissions scenario for the three models. It is not a confidence interval and there is no guarantee that the future true outcome will necessarily fall into it. We chose these three models because we had all the data we needed; they do not cover all climate models or all possible futures."
+    "en": "The range runs from the lowest to the highest estimate for the selected scenario across these three models. It is not a confidence interval. We chose these models because they had complete data for our comparison. Other models can give results outside this range."
   },
   "takeaway": {
     "en": "The global average is useful, but it does not represent the results for every region. By comparing different scenarios, periods, and models along the same latitudinal band, these differences become apparent. The amount of warming also depends on the scenario, period, and model, so an average is not one certain future."
