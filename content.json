@@ -21,7 +21,7 @@
     "en": "We saw how a global average can hide differences between regions. Even within one region, the three models can give different answers. Here you can see the three estimates behind the average on the map for your region and time period."
   },
   "models-reading": {
-    "en": "Each row shows one model. Compare the blue dot (low emissions) with the orange diamond (very high emissions) in the same row to see the gap between scenarios. Compare the same color across rows to see how much the models differ. Bold numbers follow the scenario selected on the map."
+    "en": "Each row shows one model. Each dashed line marks the three-model average for that scenario. Compare a point with the line of the same color. Left means less warming, right means more. Hover or tap to see the difference."
   },
   "range": {
     "en": "The range runs from the lowest to the highest estimate for the selected scenario across these three models. It is not a confidence interval. We chose these models because they had complete data for our comparison. Other models can give results outside this range."

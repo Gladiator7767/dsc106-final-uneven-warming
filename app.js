@@ -13,8 +13,11 @@
   const periodLabel = (a = state.start, b = state.end) => a === b ? String(a) : `${a}–${b}`;
   const modelLabel=()=>state.model==='mean'?'Mean of three models':state.model;
   const value=(id=state.region,s=state.scenario,m=state.model,a=state.start,b=state.end)=>C.period(id,s,a,b,m);
-  function tooltip(event,text){tip.textContent=text;tip.hidden=false;const r=event.currentTarget.getBoundingClientRect();const x=Number.isFinite(event.clientX)?event.clientX:r.x+r.width/2,y=Number.isFinite(event.clientY)?event.clientY:r.y;tip.style.left=`${Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-12))}px`;tip.style.top=`${Math.max(8,Math.min(y+12,innerHeight-tip.offsetHeight-12))}px`;}
-  function hideTip(){tip.hidden=true;}
+  let showingModelTip = false;
+  function tooltip(event,text){
+    showingModelTip = event.currentTarget.classList.contains('model-reading-target');
+    tip.textContent=text;tip.hidden=false;const r=event.currentTarget.getBoundingClientRect();const x=Number.isFinite(event.clientX)?event.clientX:r.x+r.width/2,y=Number.isFinite(event.clientY)?event.clientY:r.y;tip.style.left=`${Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-12))}px`;tip.style.top=`${Math.max(8,Math.min(y+12,innerHeight-tip.offsetHeight-12))}px`;}
+  function hideTip(){tip.hidden=true;showingModelTip=false;}
   function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render();});}
   function chooseRegion(id){if(!regions.some(r=>r.id===id))return;state.region=id;hideTip();render();}
   function setPeriod(a,b){if(!Number.isInteger(a)||!Number.isInteger(b)||a<2015||b>2100||a>b)throw Error('Choose whole years from 2015 to 2100, with the start no later than the end.');state.start=a;state.end=b;$('period-error').hidden=true;hideTip();render();}
@@ -69,34 +72,104 @@
     else svg.append('rect').attr('x',m.l).attr('y',m.t).attr('width',w-m.l-m.r).attr('height',h-m.t-m.b).attr('fill','transparent').on('pointermove',read).on('pointerleave',()=>{guide.attr('visibility','hidden');hideTip();});
     svg.attr('aria-label',`${region(area).name} warming, ${modelLabel()}, ${state.smooth?'trailing ten-year averages':'annual values'}, relative to 1995–2014. Selected period ${periodLabel()}.`);
   }
-  function modelChart(){
-    const {svg,w,h,m}=setupChart('model-chart',245,{l:148,r:15,t:26,b:35});if(w<420)m.l=113;
-    const x=d3.scaleLinear().domain(warmingDomain).range([m.l,w-m.r]),y=d3.scalePoint().domain(data.meta.models).range([60,175]);
-    svg.append('g').attr('class','grid').attr('transform',`translate(0,${h-m.b})`).call(d3.axisBottom(x).ticks(w<420?3:5).tickSize(-(h-m.b-m.t)).tickFormat(v=>`${v}°`));svg.append('text').attr('x',m.l).attr('y',13).style('font-size','10px').text('Warming above 1995–2014');
-    svg.append('line').attr('x1',x(0)).attr('x2',x(0)).attr('y1',m.t).attr('y2',h-m.b).attr('stroke','#8b9c94').attr('stroke-width',1);
-    data.meta.models.forEach(model => {
+  document.addEventListener('pointerdown', event => {
+    if (showingModelTip && !event.target.closest('.model-reading-target')) hideTip();
+  });
+
+  function modelChart() {
+    if (showingModelTip) hideTip();
+    const {svg, w} = setupChart('model-chart', 288, {});
+    const narrow = w < 420;
+    const left = narrow ? 104 : 130;
+    const bottom = 248;
+    const x = d3.scaleLinear().domain(warmingDomain).range([left, w - 24]);
+    const y = d3.scalePoint().domain(data.meta.models).range([78, 206]);
+    const means = Object.fromEntries(C.scenarios.map(s => [s, value(state.region, s, 'mean').value]));
+    const labels = [];
+    const descriptions = [];
+
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(0,${bottom})`)
+      .call(d3.axisBottom(x).ticks(narrow ? 3 : 6).tickSize(46 - bottom).tickFormat(v => `${v}°`));
+    svg.append('text').attr('x', (left + w - 24) / 2).attr('y', 284)
+      .attr('text-anchor', 'middle').style('font-size', '11px').text('Warming (°C)');
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 46).attr('y2', bottom)
+      .attr('stroke', '#8b9c94');
+
+    // Keep the exact x positions. Stagger labels and alternate dashes when means coincide.
+    for (const scenario of C.scenarios) {
+      const low = scenario === 'ssp126';
+      const mean = means[scenario];
+      const position = x(mean);
+      const label = svg.append('text').attr('class', 'model-mean-label')
+        .attr('text-anchor', 'middle').style('font-weight', '700')
+        .style('font-size', narrow ? '12px' : '14px').style('fill', color[scenario])
+        .text(`${low ? '●' : '◆'} Mean ${fmt(mean)}`);
+      const half = label.node().getComputedTextLength() / 2 + 5;
+      const center = Math.max(half, Math.min(w - half, position));
+      labels.push({scenario, position, center, half, label});
+      descriptions.push(`${C.names[scenario]} three-model mean ${fmt(mean)}.`);
+    }
+    const [lowLabel, highLabel] = labels;
+    const crowded = Math.abs(lowLabel.center - highLabel.center) < lowLabel.half + highLabel.half + 8;
+    for (const item of labels) {
+      const low = item.scenario === 'ssp126';
+      const baseline = crowded && low ? 13 : 34;
+      item.label.attr('x', item.center).attr('y', baseline);
+      svg.insert('line', '.model-mean-label').attr('class', 'model-mean-line')
+        .attr('x1', item.position).attr('x2', item.position).attr('y1', 46).attr('y2', bottom)
+        .attr('stroke', color[item.scenario]).attr('stroke-width', 1.8)
+        .attr('stroke-dasharray', '5 5').attr('stroke-dashoffset', low ? 0 : 5);
+      svg.insert('line', '.model-mean-label')
+        .attr('x1', item.position).attr('x2', item.position).attr('y1', baseline + 5).attr('y2', 46)
+        .attr('stroke', color[item.scenario]).attr('stroke-width', 1.5);
+    }
+    if (crowded) {
+      highLabel.label.style('paint-order', 'stroke').style('stroke', '#fffefa').style('stroke-width', '5px');
+    }
+
+    for (const model of data.meta.models) {
       const low = value(state.region, 'ssp126', model).value;
       const high = value(state.region, 'ssp585', model).value;
       const cy = y(model);
-      svg.append('text').attr('x', m.l - 10).attr('y', cy + 4).attr('text-anchor', 'end')
-        .style('font-size', w < 420 ? '9px' : '11px')
+      const offset = Math.abs(x(low) - x(high)) < 14 ? 7 : 0;
+      svg.append('text').attr('x', left - 12).attr('y', cy + 4).attr('text-anchor', 'end')
+        .style('font-size', narrow ? '10px' : '12px')
         .style('font-weight', state.model === model ? '750' : '400').text(model);
       svg.append('line').attr('x1', x(low)).attr('x2', x(high))
-        .attr('y1', cy).attr('y2', cy).attr('stroke', '#a9b9b7').attr('stroke-width', 2);
+        .attr('y1', cy - offset).attr('y2', cy + offset).attr('stroke', '#a9b9b7').attr('stroke-width', 2);
       for (const z of [{s: 'ssp126', v: low}, {s: 'ssp585', v: high}]) {
         const active = z.s === state.scenario;
         const isLow = z.s === 'ssp126';
-        svg.append('path').attr('d',d3.symbol().type(isLow ? d3.symbolCircle : d3.symbolDiamond).size(64)())
-          .attr('transform', `translate(${x(z.v)},${cy})`).attr('fill', color[z.s])
-          .attr('stroke', active ? '#193340' : 'none').attr('stroke-width', 1)
-          .append('title').text(`${model}, ${C.names[z.s]}: ${fmt(z.v)}`);
-        svg.append('text').attr('x', x(z.v)).attr('y', cy + (isLow ? -13 : 23))
+        const markY = cy + (isLow ? -offset : offset);
+        const difference = z.v - means[z.s];
+        const distance = Math.abs(difference).toFixed(2);
+        const comparison = distance === '0.00'
+          ? 'Within 0.005°C of the three-model mean'
+          : `${distance}°C ${difference > 0 ? 'above' : 'below'} the three-model mean`;
+        const detail = `${model} · ${C.names[z.s]}\nWarming ${fmt(z.v)}\n${comparison} (${fmt(means[z.s])})`;
+        descriptions.push(detail);
+        const mark = svg.append('path').attr('d',d3.symbol().type(isLow ? d3.symbolCircle : d3.symbolDiamond).size(74)())
+          .attr('transform', `translate(${x(z.v)},${markY})`).attr('fill', color[z.s])
+          .attr('stroke', active ? '#193340' : 'none').attr('stroke-width', 1);
+        const number = svg.append('text').attr('x', x(z.v)).attr('y', markY + (isLow ? -12 : 22))
           .attr('text-anchor', 'middle').style('fill', color[z.s])
-          .style('font-size', '11px').style('font-weight', active ? '750' : '400')
+          .style('paint-order', 'stroke').style('stroke', '#fffefa').style('stroke-width', '4px')
+          .style('font-size', narrow ? '11px' : '12px').style('font-weight', active ? '750' : '400')
           .text(`${z.v.toFixed(2)}°`);
+        mark.attr('tabindex', 0).attr('aria-label', detail)
+          .on('focus', event => tooltip(event, detail)).on('blur', hideTip)
+          .on('keydown', event => { if (event.key === 'Escape') hideTip(); });
+        for (const target of [mark, number]) {
+          target.classed('model-reading-target', true).style('cursor', 'help')
+            .on('pointermove', event => tooltip(event, detail))
+            .on('pointerleave', event => { if (event.pointerType !== 'touch') hideTip(); })
+            .on('click', event => tooltip(event, detail));
+        }
       }
-    });
+    }
+    svg.attr('aria-label', `${region().name}, ${periodLabel()} relative to 1995–2014. ${descriptions.join(' ')}`);
   }
+
   function describeModels() {
     const estimates = value(state.region, state.scenario, 'mean');
     const [first, second, third] = estimates.models.map(d => fmt(d.value));
